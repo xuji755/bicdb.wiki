@@ -1,3 +1,25 @@
+> A database built for AI agents.
+>
+> **Repository:** <https://github.com/xuji755/bicdb> · **License:** Apache-2.0  
+> **Current release:** v0.1.0 (2026-10-06) — **first runnable version**  
+> **Status:** Storage, transactions, crash recovery and an SQL front end are built and tested. Memory, search, graph and asset features are designed but not built yet.
+
+---
+
+## Contents
+
+1. [What is bicdb?](#1-what-is-bicdb)
+2. [Why does it exist?](#2-why-does-it-exist)
+3. [Who is it for?](#3-who-is-it-for)
+4. [What does it do?](#4-what-does-it-do)
+5. [Try it right now](#5-try-it-right-now)
+6. [What works today — and what doesn't](#6-what-works-today--and-what-doesnt)
+7. [What makes it different](#7-what-makes-it-different)
+8. [What it is not](#8-what-it-is-not)
+9. [Where the project is going](#9-where-the-project-is-going)
+10. [License](#10-license)
+
+---
 
 ## 1. What is bicdb?
 
@@ -6,6 +28,8 @@ bicdb is a **database designed specifically for AI agents** — not for websites
 Think of it as the **private memory and storage layer for an AI assistant**. Every user gets their own sealed-off space. Inside that space live the things an agent needs to do its job: what it has learned, what it remembers about you, how it is configured, how things relate to each other, and the big files it works with.
 
 Today, teams building agents glue together four or five different products to do this — a vector database for search, a key-value store for session state, a relational database for records, a file store for documents, and something hand-rolled for memory. bicdb's bet is that **all of it belongs in one place**, under one set of guarantees.
+
+And it is no longer just a plan: as of October 2026 there is **a real, running database** you can build and poke at.
 
 ---
 
@@ -40,6 +64,8 @@ bicdb's answer is to put all of it behind **one transaction and one isolation bo
 
 ## 4. What does it do?
 
+bicdb is designed to hold five kinds of data in one place, under one set of rules.
+
 ### 4.1 One private space per user
 
 Every user gets a fully separate workspace. Nobody can reach anyone else's data — not by guessing IDs, not through a shared cache, not by crafting a request. There is no "share this with another user" feature and there never will be.
@@ -48,9 +74,9 @@ Alongside these sits one shared **public** area, readable by everyone and writab
 
 ### 4.2 Remembering, the way agents actually remember
 
-This is the heart of the project. bicdb understands two kinds of memory:
+This is the heart of the project. bicdb distinguishes two kinds of memory:
 
-**Short-term (working) memory** — the state of a task in progress. What the goal is, what has been decided so far, what step it reached, what is still to do. If the agent crashes or the process restarts, the task can be resumed from where it stopped instead of starting over.
+**Short-term (working) memory** — the state of a task in progress. What the goal is, what has been decided so far, what step it reached, what is still to do. If the agent crashes or the process restarts, the task can be resumed instead of starting over.
 
 **Long-term memory** — facts, preferences, experience and knowledge about a person or a domain. Here bicdb carries ideas you will not find in ordinary databases:
 
@@ -64,12 +90,12 @@ This is the heart of the project. bicdb understands two kinds of memory:
 
 ### 4.3 Finding things again
 
-Agents constantly need to answer "have we dealt with this before?" bicdb supports:
+Agents constantly need to answer "have we dealt with this before?" bicdb is designed to support:
 
 - **Keyword search** — matched text, names, error codes, technical identifiers
 - **Semantic search** — "find things that *mean* this", using vector similarity
-- **Both at once** — results from keyword and semantic search are combined into one ranked list, rather than you having to choose
-- **Relations** — data can be connected as a knowledge graph, so you can ask "what is connected to this, and how far does it go"
+- **Both at once** — results from keyword and semantic search combined into one ranked list, rather than you having to choose
+- **Relations** — data connectable as a knowledge graph, so you can ask "what is connected to this, and how far does it go"
 - **Freshness you can control** — a query can demand "guaranteed up to date, even if slower", or accept "as up to date as the index currently is", and know which one it got
 
 Crucially, searches never mix one user's data with another's, and never return something that has been deleted or revoked — **even when the underlying search is approximate**.
@@ -82,11 +108,13 @@ Secrets are stored as references, never as plain text sitting inside a config bl
 
 ### 4.5 Large files handled properly
 
-Documents, images, model weights and generated artefacts live as **managed files** next to the database, tracked by the database. They are written once and then read-only — to change one, you save a new one and point at it. This keeps big files out of the way of the transaction system while still making them first-class citizens: they belong to a user, they are counted against a quota, and they are cleaned up when nothing references them any more.
+Documents, images, model weights and generated artefacts live as **managed files** next to the database, tracked by the database. They are written once and then read-only — to change one, you save a new one and point at it. This keeps big files out of the way of the transaction system while still making them first-class citizens: they belong to a user, they count against a quota, and they are cleaned up when nothing references them any more.
 
 ### 4.6 Reliable, and honest about trade-offs
 
-Everything above shares the same transactional guarantees — data is never half-written, committed data survives a crash, and uncommitted data disappears cleanly. Importantly, bicdb is explicit about which parts of your data come with which guarantees, instead of quietly promising more than it delivers:
+Everything above shares the same transactional guarantees — data is never half-written, committed data survives a crash, and uncommitted data disappears cleanly. This part is no longer a promise: **crash recovery is implemented and tested**, including killing the process at arbitrary points.
+
+Importantly, bicdb is explicit about which parts of your data come with which guarantees, instead of quietly promising more than it delivers:
 
 - Data that needs full protection gets it.
 - Data you have deliberately marked as expendable (like raw chat logs) is clearly marked as such — it is faster, but it *can* be lost on a crash, and the project says so out loud rather than hiding it.
@@ -94,11 +122,63 @@ Everything above shares the same transactional guarantees — data is never half
 
 ### 4.7 Whole workspaces you can copy and branch
 
-Because a workspace is a self-contained package, it can be **cloned almost instantly** into an independent copy — a snapshot of a user's entire memory and knowledge that evolves separately. Useful for testing, experimentation, or creating a sandbox from real data. Merging those copies back is deliberately not supported, because doing it correctly is a different and much harder problem.
+Because a workspace is a self-contained package, the design allows it to be **cloned almost instantly** into an independent copy — a snapshot of a user's entire memory and knowledge that evolves separately. Useful for testing, experimentation, or creating a sandbox from real data. Merging those copies back is deliberately not supported, because doing it correctly is a different and much harder problem.
 
 ---
 
-## 5. What makes it different
+## 5. Try it right now
+
+You need a Rust toolchain. Then:
+
+```bash
+cargo build --release -p bicdb-cli
+
+./target/release/bicdb init  ./demo
+./target/release/bicdb sql   ./demo "CREATE TABLE t (id NUMBER NOT NULL, name VARCHAR2(32))"
+./target/release/bicdb sql   ./demo "INSERT INTO t VALUES (1, 'alpha'); INSERT INTO t VALUES (2, 'beta')"
+./target/release/bicdb sql   ./demo "CREATE UNIQUE INDEX t_pk ON t (id)"
+./target/release/bicdb sql   ./demo "SELECT id, name FROM t WHERE id >= 1 ORDER BY id DESC LIMIT 10"
+./target/release/bicdb shell ./demo        # interactive; `;` ends a statement
+```
+
+`init` creates a **real on-disk database**, not a toy: dictionary file, undo segment, log directory and two copies of the control file. Every command **recovers from a crash on open** and **shuts down cleanly with a full checkpoint on close** — so if you kill the process mid-write, nothing that was committed is lost. You can try that yourself.
+
+---
+
+## 6. What works today — and what doesn't
+
+bicdb is being built in stages, and it is refreshingly clear about where it has got to. As of v0.1.0:
+
+### Available now
+
+
+|                        |                                                                                                     |
+| ---------------------- | --------------------------------------------------------------------------------------------------- |
+| **Private workspaces** | Isolation, identity routing, per-workspace directories and quotas                                   |
+| **The storage engine** | Pages, rows, heap tables, overflow handling for large values, space allocation                      |
+| **Transactions**       | Begin / commit / rollback, statement snapshots, row locking, deadlock detection                     |
+| **Crash safety**       | Write-ahead logging, checkpoints, and three-phase recovery that actually runs on every open         |
+| **Indexes**            | B+Tree indexes, including unique indexes, plus fast bulk index building                             |
+| **SQL (basic)**        | `CREATE TABLE`, `CREATE INDEX`, `DROP`, `INSERT`, and `SELECT` with `WHERE`, `ORDER BY` and `LIMIT` |
+| **Command line**       | Create an instance, run SQL, or use an interactive shell                                            |
+
+### Not there yet
+
+The following are **designed in detail but not implemented** — and when you try them, the database says so by name rather than silently ignoring you:
+
+- `UPDATE` and `DELETE`
+- Aggregates (`COUNT`, `SUM`, …), joins, `DISTINCT`, set operations, table aliases
+- **Memory** — versions, provenance, expiry, revocation
+- **Search** — keyword, semantic and hybrid retrieval
+- **Knowledge graph** — relations and traversal
+- **File assets** — storing documents and images alongside data
+- **Server / remote access** — everything is local and single-user for now; there is no network protocol or SDK yet
+
+So: the *engine* is real and tested. The *agent-specific features that make bicdb interesting* — memory, search, graph, assets — are still ahead. One workspace per instance, for now.
+
+---
+
+## 7. What makes it different
 
 |               | A typical stack today                             | bicdb                                                |
 | ------------- | ------------------------------------------------- | ---------------------------------------------------- |
@@ -112,7 +192,7 @@ Because a workspace is a self-contained package, it can be **cloned almost insta
 
 ---
 
-## 6. What it is not
+## 8. What it is not
 
 The project is unusually clear about its boundaries, which is a good sign:
 
@@ -122,51 +202,37 @@ The project is unusually clear about its boundaries, which is a good sign:
 - **Not an AI model runtime.** It stores configurations and prompts; it never runs models or executes user code.
 - **Not a sharing platform.** There is no cross-user sharing, no transfer of ownership, no share links. This is permanent, not a missing feature.
 - **Not Oracle.** It matches the behaviour of six common data types so that migrating code feels familiar, but it is an independent design with its own storage format.
-- **Not finished.** See below.
+- **Not finished.** It is an early v0.1.0 — a solid foundation, not yet a complete product.
 
 ---
 
-## 7. Where the project stands
+## 9. Where the project is going
 
-> **The design is complete. The code is not written yet.**
+Development proceeds in stages. The recent release completed the first four.
 
-This is a **design-first** project. The team finished a thorough design in October 2026 — requirements, architecture, storage layout, platform support, all reviewed and frozen — and published it openly before writing implementation code. The repository currently contains the documentation and the empty skeleton of the software.
+| Stage               | What it delivers                                                  | State       |
+| ------------------- | ----------------------------------------------------------------- | ----------- |
+| **Foundation**      | Private workspaces, isolation, testing setup                      | Done        |
+| **Storage**         | Durable data, crash recovery, indexes                             | Done        |
+| **Concurrency**     | Transactions, row locks, B+Tree indexes                           | Done        |
+| **SQL**             | Language front end, catalogue, command line                       | In progress |
+| **Memory & assets** | Private memory with lifecycle, stored files                       | Next        |
+| **Search**          | Keyword and semantic search, then fast approximate vector search  | Planned     |
+| **Multi-model**     | Knowledge graphs alongside everything else                        | Planned     |
+| **Release**         | Reliability hardening, backup, security testing, controlled trial | Planned     |
 
-That means:
+The next milestone is **usable private memory and file assets** — the point at which the database starts being useful for actual agents rather than just for storing rows.
 
-- ✅ You can read exactly what it will do and how
-
-
-- ✅ You can evaluate the design, and argue with it
-- ❌ You cannot install it or run it yet
-
-Being upfront about this is deliberate. A design document that nobody reads until after the code exists is a design nobody can change.
-
----
-
-## 8. The plan
-
-Development is organised into stages, each building on the last:
-
-| Stage              | What it delivers                                                    |
-| ------------------ | ------------------------------------------------------------------- |
-| **Foundation**     | Private workspaces, isolation, and the testing setup                |
-| **Storage**        | The core engine — durable data, crash recovery, indexes             |
-| **Usable product** | SQL, configuration, private memory and file assets working together |
-| **Search**         | Keyword and semantic search, then faster approximate vector search  |
-| **Multi-model**    | Knowledge graphs alongside everything else                          |
-| **Release**        | Reliability hardening, backup, security testing, controlled trial   |
-
-Key checkpoints along the way: **recoverable storage** → **usable memory and assets** → **usable search** → **full multi-model capability** → **controlled release**.
-
-Time on the calendar never substitutes for a stage actually passing its tests.
+Calendar time never substitutes for a stage actually passing its tests.
 
 ---
 
-## 9. License
+## 10. License
 
 Apache License 2.0 — permissive, business-friendly, and requires attribution.
 
 ---
 
-*This is the short, non-technical introduction. For the full design — storage layout, transaction protocol, isolation mechanisms, platform baselines and the complete requirement list — see the companion document `bicdb-WIKI.md`.*
+*This is the short, non-technical introduction, updated for v0.1.0. For the full design — storage layout, transaction protocol, isolation mechanisms, platform baselines and the complete requirement list — see the companion document `bicdb-WIKI.md`, and the repository's own `README.md`, `CHANGELOG.md` and `docs/`.*
+
+*Note: the companion `bicdb-WIKI.md` was written against the pre-implementation design freeze and still describes the project as unbuilt. Its technical explanations remain accurate; its status chapter does not.*
